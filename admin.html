@@ -736,6 +736,19 @@ const SETTING_KEYS = SETTINGS_FORM.flatMap(g => g.fields.map(f => f[0]));
 const SETTING_LABEL = Object.fromEntries(SETTINGS_FORM.flatMap(g => g.fields.map(f => [f[0], f[1]])));
 
 /* ---------- Normalizers ---------- */
+/* Safety net: works even if an older shared.js is still on the server */
+if (!AT.STOCK) {
+  AT.STOCK = {in: {label: 'In stock', short: 'In stock'}, low: {label: 'Low stock', short: 'Few left'}, out: {label: 'Out of stock', short: 'Out of stock'}, order: {label: 'On order', short: 'On order'}};
+  AT.stockOf = v => { v = String(v == null ? '' : v).trim().toLowerCase(); return /^out/.test(v) || v === 'no' || v === '0' ? 'out' : /^low/.test(v) ? 'low' : /order/.test(v) ? 'order' : 'in'; };
+  AT.qtyOf = v => { const r = String(v == null ? '' : v).trim(); if (r === '') return ''; const n = Math.floor(Number(r.replace(/[^0-9.]/g, ''))); return isNaN(n) ? '' : Math.max(0, n); };
+  const oldNorm = AT.normalize, raw = {};
+  AT.normalize = data => {
+    (data && data.products || []).forEach(p => { if (p && p.id != null) raw[String(p.id).trim()] = p; });
+    const out = oldNorm(data);
+    out.products.forEach(p => { const r = raw[p.id] || {}; p.stock = AT.stockOf(r.stock); p.stock_qty = AT.qtyOf(r.stock_qty); });
+    return out;
+  };
+}
 const normP = x => AT.normalize({products: [x]}).products[0];
 const STOCK_KEYS = ['in', 'low', 'out', 'order'];
 const STOCK_HINT = {
