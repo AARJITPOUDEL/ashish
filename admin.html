@@ -226,6 +226,34 @@
   .pprice s{font-size:12px;color:var(--muted)}
   .pprice .off-pill{height:20px;font-size:11px;padding:0 7px;margin-left:6px;vertical-align:1px}
   .pacts{display:flex;justify-content:flex-end;gap:2px}
+  /* stock */
+  .spill{display:inline-flex;align-items:center;gap:6px;height:26px;margin-top:6px;padding:0 24px 0 10px;border-radius:999px;border:1px solid transparent;font:inherit;font-size:12px;font-weight:700;cursor:pointer;appearance:none;-webkit-appearance:none;max-width:100%;
+    background-repeat:no-repeat;background-position:right 8px center;background-size:10px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2378716C' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")}
+  .pprice .spill{display:block}
+  .spill:disabled{opacity:.6;cursor:wait}
+  .s-in{background-color:#F0FDF4;color:#166534}
+  .s-low{background-color:var(--orange-50);color:var(--orange-700)}
+  .s-out{background-color:#FEF2F2;color:#B91C1C}
+  .s-order{background-color:#EFF6FF;color:#1D4ED8}
+  .stock-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .stock-chips label{position:relative;cursor:pointer}
+  .stock-chips input{position:absolute;opacity:0;pointer-events:none}
+  .stock-chips span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;padding:8px 6px;border-radius:14px;border:1.5px solid var(--line-2);font-size:13px;font-weight:700;text-align:center;line-height:1.2;transition:.15s}
+  .stock-chips span i{width:9px;height:9px;border-radius:50%;background:currentColor}
+  .stock-chips label:hover span{border-color:var(--orange-200)}
+  .stock-chips input:checked+span{border-color:currentColor;box-shadow:0 0 0 3px rgba(28,25,23,.05)}
+  .stock-chips input:focus-visible+span{outline:2px solid var(--orange);outline-offset:2px}
+  .stock-chips input:not(:checked)+span{background-color:#fff}
+  .stock-hint{font-size:12.5px;color:var(--muted);background:var(--soft);border-radius:12px;padding:9px 12px}
+  .stock-hint b{color:var(--ink)}
+  .pv .stk{position:absolute;left:10px;bottom:10px;z-index:2;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;background:#fff;box-shadow:0 2px 8px rgba(28,25,23,.1)}
+  .pv .stk::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  .pv .stk.s-low{background:#fff;color:var(--orange-700)}
+  .pv .stk.s-order{background:#fff;color:#1D4ED8}
+  .pv .stk.s-out{background:var(--ink);color:#fff}
+  .pv .stk.s-out::before{background:#F87171}
+  .pv.oos .ph img{filter:grayscale(1);opacity:.5}
+  .pv.oos h5,.pv.oos .pr{color:var(--muted)}
   .hid-badge{display:inline-block;font-size:10.5px;font-weight:700;color:var(--muted);background:var(--soft);border:1px solid var(--line);padding:0 7px;border-radius:999px;margin-left:4px}
 
   /* ---------- Category list ---------- */
@@ -469,6 +497,7 @@
     .seg button{flex:1}
     .plist{background:transparent;border:0;display:grid;gap:10px;overflow:visible}
     .prow.head{display:none}
+    .stock-chips{grid-template-columns:repeat(2,minmax(0,1fr))}
     .prow{grid-template-columns:48px minmax(0,1fr) auto;grid-template-areas:"t n s" "t p a";background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;gap:4px 12px}
     .prow:last-child{border-bottom:1px solid var(--line)}
     .prow .thumb{grid-area:t;align-self:start}
@@ -708,6 +737,14 @@ const SETTING_LABEL = Object.fromEntries(SETTINGS_FORM.flatMap(g => g.fields.map
 
 /* ---------- Normalizers ---------- */
 const normP = x => AT.normalize({products: [x]}).products[0];
+const STOCK_KEYS = ['in', 'low', 'out', 'order'];
+const STOCK_HINT = {
+  in: 'Customers see the product as normal.',
+  low: 'Customers see a <b>"Few left"</b> label.',
+  out: 'Customers still see the product, greyed out, with <b>"Out of stock"</b> and an <b>"Ask when back"</b> WhatsApp button.',
+  order: 'Customers see <b>"On order"</b> and can message you to book one.'
+};
+const stockSelect = p => `<select class="spill s-${p.stock}" data-stock="${esc(p.id)}" aria-label="Stock for ${esc(p.name)}" title="Change stock">${STOCK_KEYS.map(k => `<option value="${k}"${p.stock === k ? ' selected' : ''}>${AT.STOCK[k].label}${p.stock === k && p.stock !== 'out' && p.stock_qty !== '' ? ' · ' + p.stock_qty : ''}</option>`).join('')}</select>`;
 const normC = x => AT.normalize({categories: [x]}).categories[0];
 const normS = x => AT.normalize({slides: [x]}).slides[0];
 const sortProducts = () => S.products.sort((a, b) => (b.featured - a.featured) || (a.order - b.order) || a.name.localeCompare(b.name));
@@ -1052,6 +1089,8 @@ function viewDashboard() {
   const hidden = S.products.length - vis.length;
   const avg = deals.length ? Math.round(deals.reduce((a, p) => a + p.discount, 0) / deals.length) : 0;
   const top = [...deals].sort((a, b) => b.discount - a.discount).slice(0, 5);
+  const RANK = {out: 0, low: 1, order: 2};
+  const alerts = S.products.filter(p => p.stock !== 'in').sort((a, b) => RANK[a.stock] - RANK[b.stock] || a.name.localeCompare(b.name));
   const name = S.user.charAt(0).toUpperCase() + S.user.slice(1);
   $('#view').innerHTML = `
     <div class="hello">
@@ -1088,6 +1127,10 @@ function viewDashboard() {
             <div class="cc"><span class="ic">${ui('clock', 18)}</span><div><small>Hours</small><b>${esc(s.hours_week || '—')}</b></div></div>
           </div>
         </div>
+        <div class="panel" id="stockPanel">
+          <div class="panel-h"><div><h3>Stock alerts</h3><p>${alerts.length ? alerts.length + (alerts.length === 1 ? ' product needs' : ' products need') + ' attention' : 'Change stock from here or the Products page'}</p></div>${alerts.length ? '<button class="link" data-act="filter-stock">See all →</button>' : ''}</div>
+          <div class="mini-list">${alerts.length ? alerts.slice(0, 6).map(p => `<div class="mini">${thumbHTML(p.image, (catOf(p.category) || {}).icon, 22)}<div style="min-width:0"><b>${esc(p.name)}</b><small>${esc(p.brand || (catOf(p.category) || {}).name || '')}</small></div><span class="r">${stockSelect(p)}</span></div>`).join('') : '<div class="empty-s">Everything is in stock. 👍</div>'}</div>
+        </div>
         <div class="panel">
           <div class="panel-h"><div><h3>Biggest discounts</h3></div><button class="link" data-act="filter-deals">All deals →</button></div>
           <div class="mini-list">${top.length ? top.map(p => `<button class="mini" data-act="edit-product" data-id="${esc(p.id)}">${thumbHTML(p.image, (catOf(p.category) || {}).icon, 22)}<div><b>${esc(p.name)}</b><small>${fmt(finalPrice(p))} <s>${fmt(p.price)}</s></small></div><span class="r"><span class="off-pill">-${p.discount}%</span></span></button>`).join('') : '<div class="empty-s">No discounts yet. Open a product and set a discount %.</div>'}</div>
@@ -1106,7 +1149,7 @@ function viewProducts() {
     <div class="toolbar">
       <label class="search">${ui('search', 18)}<input class="inp" id="pq" placeholder="Search products…" value="${esc(S.pq)}"></label>
       <select class="inp" id="pcat"><option value="">All categories</option>${S.categories.map(c => `<option value="${esc(c.id)}"${S.pcat === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-      <div class="seg" id="pseg">${[['all', 'All'], ['deals', 'On discount'], ['featured', 'Featured'], ['hidden', 'Hidden']].map(([k, l]) => `<button data-pf="${k}" class="${S.pfilter === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="seg" id="pseg">${[['all', 'All'], ['deals', 'On discount'], ['stock', 'Stock alerts'], ['featured', 'Featured'], ['hidden', 'Hidden']].map(([k, l]) => `<button data-pf="${k}" class="${S.pfilter === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     </div>
     <div class="result-count" id="pcount"></div>
     <div class="plist" id="plist"></div>`;
@@ -1118,7 +1161,7 @@ function renderProductList() {
   const q = S.pq.trim().toLowerCase();
   const list = S.products.filter(p =>
     (!S.pcat || p.category === S.pcat) &&
-    (S.pfilter === 'all' || (S.pfilter === 'deals' && p.discount > 0) || (S.pfilter === 'hidden' && !p.visible) || (S.pfilter === 'featured' && p.featured)) &&
+    (S.pfilter === 'all' || (S.pfilter === 'deals' && p.discount > 0) || (S.pfilter === 'hidden' && !p.visible) || (S.pfilter === 'stock' && p.stock !== 'in') || (S.pfilter === 'featured' && p.featured)) &&
     (!q || [p.name, p.brand, p.description, p.tag, (catOf(p.category) || {}).name].join(' ').toLowerCase().includes(q)));
   $$('#pseg button').forEach(b => b.classList.toggle('on', b.dataset.pf === S.pfilter));
   $('#pcount').textContent = `${list.length} of ${S.products.length} products`;
@@ -1133,7 +1176,7 @@ function renderProductList() {
         ${thumbHTML(p.image, c ? c.icon : 'box', 22)}
         <div class="pname"><b>${p.featured ? ui('star', 14, 2.2) : ''}<span>${esc(p.name)}${p.tag ? `<span class="ptag">${esc(p.tag)}</span>` : ''}${p.visible ? '' : '<span class="hid-badge">Hidden</span>'}</span></b><small>${p.brand ? esc(p.brand) + ' · ' : ''}${esc(c ? c.name : '⚠ No category')}${p.updated_by ? '<span class="ed"> · edited ' + esc(rel(p.updated_at)) + ' by ' + esc(p.updated_by) + '</span>' : ''}</small></div>
         <span class="pcat">${esc(c ? c.name : '—')}</span>
-        <div class="pprice${deal ? ' deal' : ''}"><b>${p.price_from ? '<small style="font-size:11px;color:var(--muted)">From </small>' : ''}${fmt(finalPrice(p))}${deal ? `<span class="off-pill">-${p.discount}%</span>` : ''}</b>${deal ? `<s>${fmt(p.price)}</s>` : ''}</div>
+        <div class="pprice${deal ? ' deal' : ''}"><b>${p.price_from ? '<small style="font-size:11px;color:var(--muted)">From </small>' : ''}${fmt(finalPrice(p))}${deal ? `<span class="off-pill">-${p.discount}%</span>` : ''}</b>${deal ? `<s>${fmt(p.price)}</s>` : ''}${stockSelect(p)}</div>
         <label class="sw psw" title="Show on website"><input type="checkbox" data-toggle="product" data-id="${esc(p.id)}"${p.visible ? ' checked' : ''} aria-label="Show ${esc(p.name)} on website"><span></span></label>
         <div class="pacts">
           <button class="icon-btn" data-act="edit-product" data-id="${esc(p.id)}" title="Edit" aria-label="Edit">${ui('edit', 18)}</button>
@@ -1148,7 +1191,7 @@ function renderProductList() {
 let E = null; // current editor {type, id, orig}
 function productEditor(p, dup) {
   if (!S.categories.length) { toast('Add a category first', 'Products need a category', true); return go('categories'); }
-  const d = Object.assign({name: '', brand: '', category: S.pcat || S.categories[0].id, description: '', price: '', discount: 0, image: '', spec1: '', spec2: '', spec3: '', tag: '', price_from: false, featured: false, visible: true, order: ''}, p || {});
+  const d = Object.assign({name: '', brand: '', category: S.pcat || S.categories[0].id, description: '', price: '', discount: 0, image: '', spec1: '', spec2: '', spec3: '', tag: '', price_from: false, featured: false, visible: true, order: '', stock: 'in', stock_qty: ''}, p || {});
   const brands = [...new Set(S.products.map(x => x.brand).filter(Boolean))].sort();
   if (dup) { d.name = d.name + ' (copy)'; }
   const isNew = !p || dup;
@@ -1178,6 +1221,11 @@ function productEditor(p, dup) {
           <div class="chips" id="dchips">${[0, 5, 10, 15, 20, 25, 30].map(v => `<button type="button" class="qchip" data-disc="${v}">${v ? v + '%' : 'No discount'}</button>`).join('')}</div>
           <div class="result" id="result"></div>
           <div class="toggle-row"><div><b>Show "From" before the price</b><small>For custom items like modular kitchens</small></div><label class="sw"><input type="checkbox" name="price_from"${d.price_from ? ' checked' : ''}><span></span></label></div>
+        </div>
+        <div class="fsec"><h4>Stock</h4>
+          <div class="stock-chips" role="radiogroup" aria-label="Stock">${STOCK_KEYS.map(k => `<label><input type="radio" name="stock" value="${k}"${d.stock === k ? ' checked' : ''}><span class="s-${k}"><i></i>${AT.STOCK[k].label}</span></label>`).join('')}</div>
+          <label class="field"><span>How many do you have? (optional)</span><input class="inp" name="stock_qty" type="number" inputmode="numeric" min="0" step="1" value="${esc(d.stock_qty)}" placeholder="Leave empty if you don't count"><small>Only you see this number. Customers only see the stock status above.</small></label>
+          <div class="stock-hint" id="stockHint"></div>
         </div>
         <div class="fsec"><h4>Key points <small style="text-transform:none;letter-spacing:0;font-weight:600">(shown when a customer taps the product)</small></h4>
           <input class="inp" name="spec1" maxlength="90" value="${esc(d.spec1)}" placeholder="e.g. 5-star energy rating">
@@ -1233,8 +1281,11 @@ function updateProductPreview(f) {
   $$('[data-count]').forEach(el => { const inp = f[el.dataset.count]; el.textContent = inp.value.length + ' / ' + inp.maxLength; });
   const badges = (deal ? `<span class="badge off">-${p.discount}% OFF</span>` : '<span></span>') + (d.tag ? `<span class="badge tag">${esc(d.tag)}</span>` : '');
   const img = AT.imgUrl(d.image);
-  $('#pvCard').innerHTML = `<div class="pv${deal ? ' deal' : ''}">
-    <div class="ph${img ? ' has-img' : ''}"><div class="badges">${badges}</div>${icon(c ? c.icon : 'box', 46, 1.4)}${img ? `<img src="${esc(img)}" alt="" onerror="this.parentNode.classList.remove('has-img');this.remove()">` : ''}</div>
+  const st = AT.stockOf(d.stock), qty = AT.qtyOf(d.stock_qty);
+  $('#stockHint').innerHTML = STOCK_HINT[st] + (qty !== '' ? ` <span style="white-space:nowrap">(${qty} in the shop)</span>` : '') +
+    (qty === 0 && st !== 'out' && st !== 'order' ? ' <b>Quantity is 0. Did you mean "Out of stock"?</b>' : '');
+  $('#pvCard').innerHTML = `<div class="pv${deal ? ' deal' : ''}${st === 'out' ? ' oos' : ''}">
+    <div class="ph${img ? ' has-img' : ''}"><div class="badges">${badges}</div>${st === 'in' ? '' : `<span class="stk s-${st}">${AT.STOCK[st].short}</span>`}${icon(c ? c.icon : 'box', 46, 1.4)}${img ? `<img src="${esc(img)}" alt="" onerror="this.parentNode.classList.remove('has-img');this.remove()">` : ''}</div>
     <div class="b"><span class="c">${esc(d.brand || (c ? c.name : ''))}</span><h5>${esc(d.name || 'Product name')}</h5><p>${esc(d.description || 'Short description')}</p>
     <div class="pl"><span class="pr">${d.price_from ? '<small>From </small>' : ''}${fmt(fp)}</span>${deal ? `<s>${fmt(p.price)}</s>` : ''}</div>${deal ? `<span class="sv">Save ${fmt(p.price - fp)}</span>` : ''}</div>
   </div>${d.visible ? '' : '<div class="pv-off">Hidden: customers will not see this product</div>'}`;
@@ -1249,7 +1300,7 @@ async function saveProduct(f) {
   if (num(d.discount) > 90) errs.push(['discount', 'Discount can be at most 90%']);
   if (errs.length) { errs.forEach(([n]) => f[n].classList.add('err')); f[errs[0][0]].focus(); return toast(errs[0][1], '', true); }
   if (!photoOk(d.image)) return;
-  const item = Object.assign({}, d, {id: E.id || '', price: num(d.price), discount: AT.clampDiscount(d.discount), order: d.order === '' ? '' : num(d.order)});
+  const item = Object.assign({}, d, {id: E.id || '', price: num(d.price), discount: AT.clampDiscount(d.discount), order: d.order === '' ? '' : num(d.order), stock: AT.stockOf(d.stock), stock_qty: AT.qtyOf(d.stock_qty)});
   const btn = $('#edSave'); busy(btn, true);
   try {
     const r = await call('saveProduct', {item});
@@ -1283,6 +1334,20 @@ async function toggleItem(kind, id, on, input) {
     Object.assign(it, norm); pushLog(r.log);
     toast(on ? 'Now visible on the website' : 'Hidden from the website', it.name || it.title);
   } catch (e) { input.checked = !on; toastErr(e); }
+  finally { input.disabled = false; if (S.view === 'products') renderProductList(); else render(); }
+}
+
+async function quickStock(id, stock, input) {
+  const it = S.products.find(x => x.id === id); if (!it) return;
+  const before = it.stock;
+  input.disabled = true;
+  try {
+    // Changing the status clears an old count that no longer fits (e.g. "Out of stock" with 5 left).
+    const qty = stock === 'out' ? 0 : (before === 'out' && it.stock_qty === 0 ? '' : it.stock_qty);
+    const r = await call('saveProduct', {item: Object.assign({}, it, {stock, stock_qty: qty})});
+    Object.assign(it, normP(r.item)); pushLog(r.log);
+    toast(AT.STOCK[it.stock].label, it.name);
+  } catch (e) { input.value = before; toastErr(e); }
   finally { input.disabled = false; if (S.view === 'products') renderProductList(); else render(); }
 }
 
@@ -1653,12 +1718,15 @@ document.addEventListener('click', e => {
     case 'edit-slide': return slideEditor(find(S.slides));
     case 'del-slide': return deleteSlide(id);
     case 'filter-deals': S.pfilter = 'deals'; S.pcat = ''; S.pq = ''; return go('products', true);
+    case 'filter-stock': S.pfilter = 'stock'; S.pcat = ''; S.pq = ''; return go('products', true);
     case 'discard-store': return viewStore();
     case 'refresh-log': return refreshLog(a);
     case 'log-more': S.lshow += 100; return renderLogList();
   }
 });
 document.addEventListener('change', e => {
+  const sk = e.target.closest('[data-stock]');
+  if (sk) return quickStock(sk.dataset.stock, sk.value, sk);
   const t = e.target.closest('[data-toggle]');
   if (t) toggleItem(t.dataset.toggle, t.dataset.id, t.checked, t);
 });
