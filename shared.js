@@ -259,6 +259,27 @@
   };
 
   /* ---------- Clean up data coming from Google Sheets ---------- */
+  /* ---------- Stock ---------- */
+  const STOCK = {
+    in:    { label: 'In stock',     short: 'In stock' },
+    low:   { label: 'Low stock',    short: 'Few left' },
+    out:   { label: 'Out of stock', short: 'Out of stock' },
+    order: { label: 'On order',     short: 'On order' }
+  };
+  function stockOf(v) {
+    v = str(v).toLowerCase();
+    if (/^out/.test(v) || v === 'no' || v === '0') return 'out';
+    if (/^low/.test(v)) return 'low';
+    if (/order/.test(v)) return 'order';
+    return 'in';
+  }
+  function qtyOf(v) {
+    const raw = str(v);
+    if (raw === '') return '';
+    const n = Math.floor(Number(raw.replace(/[^0-9.]/g, '')));
+    return isNaN(n) ? '' : Math.max(0, n);
+  }
+
   function normalize(data) {
     data = data || {};
     const settings = Object.assign({}, DEMO.settings);
@@ -278,7 +299,8 @@
         price: num(p.price), discount: clampDiscount(p.discount),
         spec1: str(p.spec1), spec2: str(p.spec2), spec3: str(p.spec3), tag: str(p.tag), image: str(p.image),
         price_from: bool(p.price_from, false), featured: bool(p.featured, false), visible: bool(p.visible, true),
-        order: num(p.order), updated_at: str(p.updated_at), updated_by: str(p.updated_by)
+        order: num(p.order), updated_at: str(p.updated_at), updated_by: str(p.updated_by),
+        stock: stockOf(p.stock), stock_qty: qtyOf(p.stock_qty)
       };
     }).filter(function (p) { return p.id && p.name; }).sort(function (a, b) {
       return (b.featured - a.featured) || (a.order - b.order) || a.name.localeCompare(b.name);
@@ -323,7 +345,7 @@
     ICONS: ICONS, ICON_LABELS: ICON_LABELS, icon: icon, esc: esc, bool: bool, num: num, str: str,
     clampDiscount: clampDiscount, fmt: fmt, finalPrice: finalPrice, telHref: telHref, intlPhone: intlPhone, waHref: waHref,
     parseDate: parseDate, safeUrl: safeUrl, phones: phones, logoText: logoText, imgUrl: imgUrl,
-    DEMO: DEMO, normalize: normalize,
+    DEMO: DEMO, normalize: normalize, STOCK: STOCK, stockOf: stockOf, qtyOf: qtyOf,
     API_URL: API_URL, apiGet: apiGet, apiPost: apiPost
   };
 })();
