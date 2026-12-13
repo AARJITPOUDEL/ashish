@@ -699,6 +699,19 @@
 <script src="config.js"></script>
 <script src="shared.js"></script>
 <script>
+/* Safety net: works even if an older shared.js is still on the server */
+if (!AT.STOCK) {
+  AT.STOCK = {in: {label: 'In stock', short: 'In stock'}, low: {label: 'Low stock', short: 'Few left'}, out: {label: 'Out of stock', short: 'Out of stock'}, order: {label: 'On order', short: 'On order'}};
+  AT.stockOf = v => { v = String(v == null ? '' : v).trim().toLowerCase(); return /^out/.test(v) || v === 'no' || v === '0' ? 'out' : /^low/.test(v) ? 'low' : /order/.test(v) ? 'order' : 'in'; };
+  AT.qtyOf = v => { const r = String(v == null ? '' : v).trim(); if (r === '') return ''; const n = Math.floor(Number(r.replace(/[^0-9.]/g, ''))); return isNaN(n) ? '' : Math.max(0, n); };
+  const oldNorm = AT.normalize, raw = {};
+  AT.normalize = data => {
+    (data && data.products || []).forEach(p => { if (p && p.id != null) raw[String(p.id).trim()] = p; });
+    const out = oldNorm(data);
+    out.products.forEach(p => { const r = raw[p.id] || {}; p.stock = AT.stockOf(r.stock); p.stock_qty = AT.qtyOf(r.stock_qty); });
+    return out;
+  };
+}
 (function(){
 'use strict';
 const $ = s => document.querySelector(s);
