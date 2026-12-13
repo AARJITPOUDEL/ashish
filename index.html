@@ -336,6 +336,24 @@
   .m-price .price{font-size:28px}
   .m-price.deal .price{color:var(--orange-600)}
   .save{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--green);background:#F0FDF4;border-radius:999px;padding:5px 12px;margin-top:10px;align-self:flex-start}
+  /* Stock */
+  .stk{position:absolute;left:10px;bottom:10px;z-index:2;display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;padding:5px 10px;border-radius:999px;background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(28,25,23,.1);white-space:nowrap;pointer-events:none}
+  .stk::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0}
+  .stk.s-low{color:var(--orange-700)}
+  .stk.s-order{color:#1D4ED8}
+  .stk.s-out{background:var(--ink);color:#fff}
+  .stk.s-out::before{background:#F87171}
+  .card.oos .ph img,.ph.oos-ph img{filter:grayscale(1);opacity:.5}
+  .card.oos .ph:not(.has-img)>svg{opacity:.35}
+  .card.oos .price,.card.oos h3{color:var(--muted)}
+  .card.oos.deal{border-color:var(--line);box-shadow:none}
+  .card.oos .badge.off{background:var(--muted);box-shadow:none}
+  .m-stock{display:flex;align-items:flex-start;gap:10px;margin-top:14px;padding:11px 14px;border-radius:14px;font-size:13.5px;font-weight:600;line-height:1.45;background:#F0FDF4;color:#166534}
+  .m-stock::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor;flex-shrink:0;margin-top:5px}
+  .m-stock b{font-weight:800}
+  .m-stock.s-low{background:var(--orange-50);color:var(--orange-700)}
+  .m-stock.s-order{background:#EFF6FF;color:#1D4ED8}
+  .m-stock.s-out{background:#FEF2F2;color:#B91C1C}
   .m-actions{display:flex;gap:10px;margin-top:18px}
   .m-actions .btn{flex:1;height:48px;font-size:14px;padding:0 16px}
   .m-actions .btn.sq{flex:0 0 48px;padding:0}
@@ -447,6 +465,8 @@
     .badges{top:7px;left:7px;right:7px}
     .badge{font-size:10.5px;padding:4px 8px}
     .badge.tag{display:none}
+    .stk{left:7px;bottom:7px;font-size:10.5px;padding:4px 8px;gap:5px}
+    .stk::before{width:6px;height:6px}
     .banner{padding:30px 22px;border-radius:26px}
     .banner-acts{width:100%;flex-direction:column}
     .banner-acts .btn{width:100%}
@@ -667,6 +687,7 @@
       <ul class="specs" id="m-specs"></ul>
       <div class="m-price" id="m-price"></div>
       <span class="save" id="m-save"></span>
+      <div class="m-stock" id="m-stock" role="status"></div>
       <div class="m-actions" id="m-actions"></div>
       <p class="note" id="m-note"></p>
     </div>
@@ -741,7 +762,7 @@ function apply(raw){
 /* ---------- Helpers ---------- */
 const catById = id => D.cats.find(c => c.id === id);
 const catName = id => id === 'all' ? 'All' : id === 'offers' ? 'Offers' : (catById(id) || {}).name || '';
-const deals = () => D.products.filter(p => p.discount > 0);
+const deals = () => D.products.filter(p => p.discount > 0).sort((a, b) => (a.stock === 'out') - (b.stock === 'out'));
 const waNumber = () => D.s.whatsapp;
 
 // Product photo with the category icon as a fallback (shown if there is no photo or it fails to load).
@@ -762,8 +783,10 @@ function cardHTML(p){
   const deal = p.discount > 0;
   const c = catById(p.category);
   const badges = (deal ? `<span class="badge off">-${p.discount}% OFF</span>` : '<span></span>') + (p.tag ? `<span class="badge tag">${esc(p.tag)}</span>` : '');
-  return `<button class="card${deal ? ' deal' : ''}" data-id="${esc(p.id)}">
-    ${photoBox(p.image, p.name, c ? c.icon : 'box', 46)}<div class="badges">${badges}</div></div>
+  const st = p.stock || 'in';
+  const stk = st === 'in' ? '' : `<span class="stk s-${st}">${AT.STOCK[st].short}</span>`;
+  return `<button class="card${deal ? ' deal' : ''}${st === 'out' ? ' oos' : ''}" data-id="${esc(p.id)}"${st === 'out' ? ' aria-label="' + esc(p.name) + ', out of stock"' : ''}>
+    ${photoBox(p.image, p.name, c ? c.icon : 'box', 46)}<div class="badges">${badges}</div>${stk}</div>
     <div class="body">
       <span class="cat-sm">${esc(label(p))}</span>
       <h3>${esc(p.name)}</h3>
@@ -1008,6 +1031,7 @@ function renderGrid(){
   if (sort === 'low') list = [...list].sort((a, b) => finalPrice(a) - finalPrice(b));
   if (sort === 'high') list = [...list].sort((a, b) => finalPrice(b) - finalPrice(a));
   if (sort === 'off') list = [...list].sort((a, b) => b.discount - a.discount);
+  list = [...list].sort((a, b) => (a.stock === 'out') - (b.stock === 'out'));   // sold-out items go last
   $('#count').innerHTML = `<b>${list.length}</b> ${list.length === 1 ? 'product' : 'products'}${cat !== 'all' ? ' in ' + esc(catName(cat)) : ''}`;
   const s = D.s, wa = waNumber();
   const ask = q ? (wa ? ` <a href="${esc(AT.waHref(wa, 'Hi, do you have ' + q + '?'))}" target="_blank" rel="noopener" style="color:var(--orange-700);font-weight:700">Ask us on WhatsApp</a>` : (s.phone_primary ? ` <a href="${esc(AT.telHref(s.phone_primary))}" style="color:var(--orange-700);font-weight:700">Call ${esc(s.phone_primary)}</a>` : '')) : '';
@@ -1043,7 +1067,7 @@ function openItem(id, fromHistory){
   const s = D.s, c = catById(p.category), deal = p.discount > 0;
   openId = id;
   const mph = $('#m-ph');
-  mph.outerHTML = photoBox(p.image, p.name, c ? c.icon : 'box', 90, '', true).replace('<div class="ph', '<div id="m-ph" class="ph') +
+  mph.outerHTML = photoBox(p.image, p.name, c ? c.icon : 'box', 90, p.stock === 'out' ? 'oos-ph' : '', true).replace('<div class="ph', '<div id="m-ph" class="ph') +
     `<div class="badges">${deal ? `<span class="badge off">-${p.discount}% OFF</span>` : '<span></span>'}${p.tag ? `<span class="badge tag">${esc(p.tag)}</span>` : ''}</div></div>`;
   $('#m-cat').textContent = [p.brand, c ? c.name : ''].filter(Boolean).join(' · ');
   $('#m-name').textContent = p.name;
@@ -1055,9 +1079,21 @@ function openItem(id, fromHistory){
   $('#m-price').innerHTML = `<span class="price">${p.price_from ? '<small>Starting from </small>' : ''}${fmt(finalPrice(p))}</span>${deal ? `<span class="mrp">${fmt(p.price)}</span>` : ''}`;
   $('#m-save').hidden = !deal;
   if (deal) $('#m-save').textContent = `You save ${fmt(p.price - finalPrice(p))} (${p.discount}% off)`;
+  const st = p.stock || 'in';
+  const STOCK_TEXT = {
+    in: '<b>In stock</b>, ready to take home.',
+    low: '<b>Only a few left.</b> Call or WhatsApp to keep one for you.',
+    order: '<b>On order.</b> New stock is coming. Message us to book yours.',
+    out: '<b>Out of stock right now.</b> Ask us and we will tell you when it is back.'
+  };
+  $('#m-stock').className = 'm-stock s-' + st;
+  $('#m-stock').innerHTML = '<span>' + STOCK_TEXT[st] + '</span>';
+  const waText = st === 'out' ? 'Hi, please tell me when this is back in stock: ' + p.name + '. ' + productLink(p.id)
+               : st === 'order' ? 'Hi, I want to book: ' + p.name + ' (' + fmt(finalPrice(p)) + '). When will it arrive? ' + productLink(p.id)
+               : 'Hi, I am interested in: ' + p.name + ' (' + fmt(finalPrice(p)) + '). ' + productLink(p.id);
   const acts = [];
   if (s.phone_primary) acts.push(`<a class="btn btn-primary" href="${esc(AT.telHref(s.phone_primary))}">${phoneSvg} Call</a>`);
-  if (s.whatsapp) acts.push(`<a class="btn btn-green" target="_blank" rel="noopener" href="${esc(AT.waHref(s.whatsapp, 'Hi, I am interested in: ' + p.name + ' (' + fmt(finalPrice(p)) + '). ' + productLink(p.id)))}">${waSvg} WhatsApp</a>`);
+  if (s.whatsapp) acts.push(`<a class="btn btn-green" target="_blank" rel="noopener" href="${esc(AT.waHref(s.whatsapp, waText.trim()))}">${waSvg} ${st === 'out' ? 'Ask when back' : 'WhatsApp'}</a>`);
   else acts.push(`<a class="btn btn-soft" href="#visit" data-close data-to="visit">Visit showroom</a>`);
   acts.push(`<button class="btn btn-soft sq" type="button" data-share="${esc(p.id)}" aria-label="Share this product" title="Share">${shareSvg}</button>`);
   $('#m-actions').innerHTML = acts.join('');
